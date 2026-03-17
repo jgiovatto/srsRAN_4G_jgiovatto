@@ -77,6 +77,11 @@ typedef struct {
   std::size_t tracing_buffcapacity;
 } general_args_t;
 
+// daemonize
+typedef struct {
+  bool daemonize;
+} runtime_args_t;
+
 typedef struct {
   srsran::rf_args_t rf;
   trace_args_t      trace;
@@ -88,6 +93,8 @@ typedef struct {
   gw_args_t    gw;
 
   general_args_t general;
+
+  runtime_args_t runtime;
 } all_args_t;
 
 /*******************************************************************************

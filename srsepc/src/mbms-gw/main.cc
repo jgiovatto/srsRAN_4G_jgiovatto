@@ -45,9 +45,15 @@ typedef struct {
   std::string filename;
 } log_args_t;
 
+// daemonize
+typedef struct {
+  bool daemonize;
+} runtime_args_t;
+
 typedef struct {
   mbms_gw_args_t mbms_gw_args;
   log_args_t     log_args;
+  runtime_args_t runtime;
 } all_args_t;
 
 /**********************************************************************
@@ -91,6 +97,9 @@ void parse_args(all_args_t* args, int argc, char* argv[])
     ("log.all_hex_limit", bpo::value<int>(&args->log_args.all_hex_limit)->default_value(32),  "ALL log hex dump limit")
 
     ("log.filename",      bpo::value<string>(&args->log_args.filename)->default_value("/tmp/mbms.log"),"Log filename")
+
+    // run as a daemon
+    ("runtime.daemonize", bpo::value<bool>(&args->runtime.daemonize)->default_value(false), "Run this process as a daemon")
     ;
 
   // Positional options - config file location
