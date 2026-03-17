@@ -1,0 +1,284 @@
+The demo experiments use lxc containers for each UE, eNB, EPC and MBMS application instance.
+
+The UE and eNB communicate via a shared memory address space using the using zmq rf (shared memory
+shmem was removed since lxc containers could no longer be used to share memory segments)
+
+The eNB commiuncates with the EPC and MBMS via ethnet bridge interface.
+
+These demos use a package called letce2 which is a lightweight experiment template configuration environment 
+that provides hierarchical mechanisms for generating configuration from templates.
+
+See : https://github.com/adjacentlink/letce2
+For more on building and installing this package.
+
+The majority of the configuration is handled in the boostrap.cfg config file in each the zmq directory,
+other configuration can be found in the templates directory.
+
+The supplied demo.env will allow each demo experiment to run without installing and of the applications in this project,
+it basically sets you PATH and LD_LIBRARY_PATH env variables.
+
+The default cmake build target directory is "build" change this in the demo.env if needed or create a symlink etc.
+To build the experiment configuration just run 'make'.
+
+Directory zmq will have 2 demos, 
+1) 1 enb with carrier aggregation and 2 ues that connect to 1 of the enb carriers.
+2) 2 enb w/o carrier aggregation and 2 ues each connecting to an enb.
+
+
+Run 'tree' to view the generated config files.
+#tree
+.
+├── bootstrap.cfg
+├── enb-01
+│   ├── rb.conf
+│   ├── enb.conf
+│   ├── init
+│   ├── init.local
+│   ├── lxc.conf
+│   ├── lxc.hook.autodev.sh
+│   ├── rr.conf
+│   ├── sib.conf
+│   └── sib.mbsfn.conf
+├── epc-01
+│   ├── epc.conf
+│   ├── init
+│   ├── init.local
+│   ├── lxc.conf
+│   ├── lxc.hook.autodev.sh
+│   ├── mbms.conf
+│   └── user_db.csv
+├── host
+│   ├── bridge
+│   └── control
+├── letce2.cfg
+├── Makefile
+├── manifest
+├── ue-01
+│   ├── init
+│   ├── init.local
+│   ├── lxc.conf
+│   ├── lxc.hook.autodev.sh
+│   └── ue.conf
+├── ue-02
+│   ├── init
+│   ├── init.local
+│   ├── lxc.conf
+│   ├── lxc.hook.autodev.sh
+│   └── ue.conf
+.
+.
+.
+
+
+To start and experiment run 'letce2 lxc start -e ../../demo.env'
+
+To check the containers status run 'sudo lxc-ls -f'
+
+NAME   STATE   AUTOSTART GROUPS IPV4                                    IPV6 UNPRIVILEGED 
+enb-01 RUNNING 0         -      10.99.1.20                              -    false        
+epc-01 RUNNING 0         -      10.99.1.101, 172.16.0.101, 172.16.0.254 -    false        
+ue-01  RUNNING 0         -      10.99.1.1, 172.16.0.1                   -    false        
+ue-02  RUNNING 0         -      10.99.1.2, 172.16.0.2                   -    false        
+ue-03  RUNNING 0         -      10.99.1.3, 172.16.0.3                   -    false
+
+Here we can see the control bridged interface 10.99.1.id and the epc created interfaces.
+Also the ue's are showing that they have indeed made an atachment on the 172.16.0.id address.
+
+
+A quick view of 'top' shows the enb and ue's running with reasonable cpu usage.
+
+ 692062 root      20   0 1157304 624112  60312 S  15.9   7.7   0:04.18 srsenb                                                                                                                                                                 
+ 692076 root      20   0 1604464   1.1g  58940 S  15.0  13.7   0:03.21 srsue                                                                                                                                                                  
+ 692078 root      20   0 1604464   1.1g  58904 S  15.0  13.7   0:03.20 srsue                                                                                                                                                                  
+ 692084 root      20   0 1604464   1.1g  58940 S  15.0  13.7   0:03.22 srsue                                                                                                                                                                  
+
+
+Now log into UE-1 container via ssh ...
+#ssh 10.99.1.1
+
+# Check active interfaces
+#ifconfig 
+exp0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 10.99.1.1  netmask 255.255.255.0  broadcast 10.99.1.255
+        inet6 fe80::4c95:3cff:fe08:d823  prefixlen 64  scopeid 0x20<link>
+        ether 4e:95:3c:08:d8:23  txqueuelen 1000  (Ethernet)
+        RX packets 111  bytes 16359 (15.9 KiB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 38  bytes 6177 (6.0 KiB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
+        RX packets 0  bytes 0 (0.0 B)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 0  bytes 0 (0.0 B)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+srsue: flags=4305<UP,POINTOPOINT,RUNNING,NOARP,MULTICAST>  mtu 1500
+        inet 172.16.0.1  netmask 255.255.255.0  destination 172.16.0.1
+        unspec 00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00  txqueuelen 500  (UNSPEC)
+        RX packets 0  bytes 0 (0.0 B)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 0  bytes 0 (0.0 B)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+#ping 172.16.0.2
+PING 172.16.0.2 (172.16.0.2) 56(84) bytes of data.
+64 bytes from 172.16.0.2: icmp_seq=1 ttl=63 time=703 ms
+64 bytes from 172.16.0.2: icmp_seq=2 ttl=63 time=43.9 ms
+
+#ping 172.16.0.3
+PING 172.16.0.3 (172.16.0.3) 56(84) bytes of data.
+64 bytes from 172.16.0.3: icmp_seq=1 ttl=63 time=461 ms
+64 bytes from 172.16.0.3: icmp_seq=2 ttl=63 time=61.8 ms
+
+#ping 172.16.0.101
+PING 172.16.0.101 (172.16.0.101) 56(84) bytes of data.
+64 bytes from 172.16.0.101: icmp_seq=1 ttl=64 time=32.9 ms
+64 bytes from 172.16.0.101: icmp_seq=2 ttl=64 time=31.2 ms
+
+#logout
+
+To stop and experiment run 'letce2 lxc stop'
+
+To clean the experiment configuration and runtime log files just run 'make clean'.
+
+Note all generated log files are stored in the 'persist' directory.
+
+
+#########################
+Notes on building srsRAN:
+sudo yum install cmake make gcc gcc-c++ fftw-devel lksctp-tools-devel yaml-cpp-devel mbedtls-devel uhd-devel fftw3-devel mbedtls-devel lksctp-tools-devel libconfig-devel boost-devel zeromq-devel
+
+#########################
+Notes on mongodb:
+
+https://medium.com/@nkav2447/how-to-download-and-install-mongodb-on-fedora-40-2db148a7c2f0
+
+sudo dnf update
+
+sudo rpm --import https://www.mongodb.org/static/pgp/server-7.0.asc
+
+sudo vi /etc/yum.repos.d/mongodb-org-7.0.repo
+
+Add the following content to the file:
+
+[mongodb-org-7.0]
+name=MongoDB Repository
+baseurl=https://repo.mongodb.org/yum/redhat/9/mongodb-org/7.0/x86_64/
+gpgcheck=1
+enabled=1
+gpgkey=https://www.mongodb.org/static/pgp/server-7.0.asc
+
+sudo dnf install mongodb-org mongodb-org-server
+
+Notes on mongodb shell upgrade to openssl 3:
+
+sudo yum remove mongodb-mongosh
+sudo yum install mongodb-mongosh-shared-openssl3
+
+
+if you are facing permission error in /etc/group, the most probable reason is that SELinux (Security-Enhanced Linux) is enabled, so it might be preventing access.
+
+You can temporarily disable SELinux to allow access to /etc/group using the below command, after disabling run the install commands again.
+Note that this command switches SELinux to the Disabled mode. It doesn’t change the permanent SELinux configuration.
+When you reboot your Fedora system, SELinux will automatically return to the mode specified in your configuration file (/etc/selinux/config).
+
+sudo setenforce 0
+
+sudo systemctl enable mongod.service 
+sudo systemctl start mongod.service
+sudo systemctl status mongod.service
+
+mongod.service - MongoDB Database Server
+     Loaded: loaded (/usr/lib/systemd/system/mongod.service; enabled; preset: disabled)
+    Drop-In: /usr/lib/systemd/system/service.d
+             └─10-timeout-abort.conf
+     Active: active (running) since Tue 2026-02-10 13:07:31 EST; 5s ago
+ Invocation: 1cd5432109b74466b582f14e11bed2c5
+       Docs: https://docs.mongodb.org/manual
+   Main PID: 144718 (mongod)
+     Memory: 74M (peak: 74M)
+        CPU: 170ms
+     CGroup: /system.slice/mongod.service
+
+
+############################
+installing open5gs
+
+https://github.com/open5gs/open5gs
+
+sudo dnf install tunctl mongo-c-driver-devel libyaml-devel libmicrohttpd-devel libgcrypt-devel libidn-devel libnghttp2-devel libcurl-devel install meson ninja-build libtalloc-devel flex bison
+
+meson setup build --prefix=`pwd`/install
+ninja -C build
+cd build
+ninja install
+
+# grab open5gs-dbctl here:
+wget https://raw.githubusercontent.com/open5gs/open5gs/main/misc/db/open5gs-dbctl
+
+
+Configuring test-config-private.h using configuration
+Message:
+        prefix:                       /home/mydir/open5gs/install
+        libdir:                       /home/mydir/open5gs/install/lib64
+        bindir:                       /home/mydir/open5gs/install/bin
+        sysconfdir:                   /home/mydir/open5gs/install/etc
+        localstatedir:                /home/mydir/open5gs/install/var
+        build location:               /home/mydir/open5gs/build
+        source location:              /home/mydir/open5gs
+        compiler:                     gcc
+        debugging support:            debug
+
+
+############################
+Notes on running in VM's containers
+
+https://github.com/s5uishida/open5gs_5gc_srsran_sample_config
+
+
+############################
+MongoDB   = 127.0.0.1 (subscriber data) - http://localhost:9999
+
+MME-s1ap  = 127.0.0.2 :36412 for S1-MME
+MME-gtpc  = 127.0.0.2 :2123 for S11
+MME-frDi  = 127.0.0.2 :3868 for S6a
+
+SGWC-gtpc = 127.0.0.3 :2123 for S11
+SGWC-pfcp = 127.0.0.3 :8805 for Sxa
+
+SMF-gtpc  = 127.0.0.4 :2123 for S5c
+SMF-gtpu  = 127.0.0.4 :2152 for N4u (Sxu)
+SMF-pfcp  = 127.0.0.4 :8805 for N4 (Sxb)
+SMF-frDi  = 127.0.0.4 :3868 for Gx auth
+SMF-sbi   = 127.0.0.4 :7777 for 5G SBI (N7,N10,N11)
+
+AMF-ngap  = 127.0.0.5 :38412 for N2
+AMF-sbi   = 127.0.0.5 :7777 for 5G SBI (N8,N12,N11)
+
+SGWU-pfcp = 127.0.0.6 :8805 for Sxa
+SGWU-gtpu = 127.0.0.6 :2152 for S1-U, S5u
+
+UPF-pfcp  = 127.0.0.7 :8805 for N4 (Sxb)
+UPF-gtpu  = 127.0.0.7 :2152 for S5u, N3, N4u (Sxu)
+
+HSS-frDi  = 127.0.0.8 :3868 for S6a, Cx
+
+PCRF-frDi = 127.0.0.9 :3868 for Gx
+
+NRF-sbi   = 127.0.0.10:7777 for 5G SBI
+SCP-sbi   = 127.0.0.200:7777 for 5G SBI
+SEPP-sbi  = 127.0.0.250:7777 for 5G SBI
+SEPP-n32  = 127.0.0.251:7777 for 5G N32
+SEPP-n32f = 127.0.0.252:7777 for 5G N32-f
+AUSF-sbi  = 127.0.0.11:7777 for 5G SBI
+UDM-sbi   = 127.0.0.12:7777 for 5G SBI
+PCF-sbi   = 127.0.0.13:7777 for 5G SBI
+NSSF-sbi  = 127.0.0.14:7777 for 5G SBI
+BSF-sbi   = 127.0.0.15:7777 for 5G SBI
+UDR-sbi   = 127.0.0.20:7777 for 5G SBI
+
+
